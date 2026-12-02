@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -10,11 +12,31 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:image_picker/image_picker.dart';
 
-// The live technician portal — the WebView loads this exact page.
-const String kStartUrl =
-    'https://salmon-goldfish-110661.hostingersite.com/app/login.html';
-const String kBaseUrl =
-    'https://salmon-goldfish-110661.hostingersite.com/app/';
+// The live technician portal. The app uses the real domain bharatgps.app as soon as the Task Manager answers
+// there (quick "ping" check at start-up), otherwise the current Hostinger address — so the same app works
+// before, during and after the move to bharatgps.app.
+const String kNewSite = 'https://bharatgps.app';
+const String kOldSite = 'https://salmon-goldfish-110661.hostingersite.com';
+String _site = kOldSite;
+String get kStartUrl => '$_site/app/login.html';
+String get kBaseUrl => '$_site/app/';
+
+// true only when the real Task Manager answers on bharatgps.app (not a parking page, valid SSL)
+Future<bool> _newSiteReady() async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  try {
+    final req = await client.getUrl(Uri.parse('$kNewSite/api/index.php?action=ping')).timeout(const Duration(seconds: 6));
+    final res = await req.close().timeout(const Duration(seconds: 6));
+    if (res.statusCode != 200) return false;
+    final body = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 6));
+    final j = jsonDecode(body);
+    return j is Map && j['ok'] == true;
+  } catch (_) {
+    return false;
+  } finally {
+    client.close(force: true);
+  }
+}
 
 // Background handler (must be a top-level function)
 @pragma('vm:entry-point')
@@ -126,7 +148,12 @@ class _WebShellState extends State<WebShell> {
           },
         ),
       )
-      ..loadRequest(Uri.parse(kStartUrl + '?_v=' + DateTime.now().millisecondsSinceEpoch.toString()));
+      ;
+    // choose the address first (bharatgps.app when it is ready), then open the portal
+    _newSiteReady().then((ok) {
+      _site = ok ? kNewSite : kOldSite;
+      controller.loadRequest(Uri.parse(kStartUrl + '?_v=' + DateTime.now().millisecondsSinceEpoch.toString()));
+    });
 
     // Clear any stale WebView HTTP cache so deployed website changes always show.
     // (Do NOT clear localStorage — that holds the login token.)
