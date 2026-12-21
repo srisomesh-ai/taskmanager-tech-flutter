@@ -4,7 +4,7 @@ A native Android wrapper around the live technician portal. The app loads the
 existing, fully-tested web technician app in a full-screen WebView, so behavior
 is 100% identical to the web version, while giving you an installable APK.
 
-**Loads:** `https://salmon-goldfish-110661.hostingersite.com/app/login.html`
+**Loads:** `https://bharatgps.app/app/login.html`
 
 ## What's wired up
 - Full-screen WebView (no browser chrome)
